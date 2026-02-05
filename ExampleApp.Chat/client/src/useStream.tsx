@@ -316,6 +316,18 @@ export function StreamProvider({ config, children }: StreamProviderProps) {
  *
  * @throws {StreamError} If used outside of StreamProvider
  */
+export function Group(params: GroupParams) {
+    const stream = useStream(); //exposes the on<T>(group, eventType, action) method + the connectionId for the current client
+    useEffect(() => {
+        stream.on<JoinGroupResponse>(
+            "room/123", //always place the "group", so the same "key" as when using the backplane on the server
+            "JoinGroupResponse", //the value for the "eventType" property in the sent object to the client
+            (dto) => {
+                alert('Someone has joined the room')
+            });
+    })
+}
+
 export function useStream(): Stream {
     const stream = useContext(StreamContext);
     if (!stream) {

@@ -14,16 +14,14 @@ public class ChatController(ISseBackplane backplane) : ControllerBase
        
      */
     [HttpGet(nameof(Connect))]
-    [Produces<ConnectionResponse>]
+    //[Produces<ConnectionResponse>]
     public async Task Connect()
     {
         await using var sse = await HttpContext.OpenSseStreamAsync();
         await using var connection = backplane.CreateConnection();
 
-        await sse.WriteAsync(nameof(ConnectionResponse), JsonSerializer.Serialize(new ConnectionResponse(connection.ConnectionId), new JsonSerializerOptions()
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        }));
+        await sse.WriteAsync("ConnectionResponse", 
+            JsonSerializer.Serialize(new {eventType = "ConnectionResponse", connectionId = connection.ConnectionId}));
         
         await foreach (var evt in connection.ReadAllAsync(HttpContext.RequestAborted))
         {
@@ -60,6 +58,7 @@ public class ChatController(ISseBackplane backplane) : ControllerBase
        data: {"connectionId":"8cc4cabc-e550-4e20-9732-5da6282f573b","message":"string","eventType":"MessageResponseDto"}
        
      */
+    [Authorize]
     [HttpPost(nameof(SendMessageToGroup))]
     [Produces<MessageResponseDto>]
     public async Task SendMessageToGroup([FromBody] SendGroupMessageRequestDto dto)

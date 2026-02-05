@@ -17,14 +17,13 @@ export class ChatClient {
         this.baseUrl = baseUrl ?? "";
     }
 
-    connect(): Promise<ConnectionResponse> {
+    connect(): Promise<void> {
         let url_ = this.baseUrl + "/Connect";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
             method: "GET",
             headers: {
-                "Accept": "application/json"
             }
         };
 
@@ -33,21 +32,19 @@ export class ChatClient {
         });
     }
 
-    protected processConnect(response: Response): Promise<ConnectionResponse> {
+    protected processConnect(response: Response): Promise<void> {
         const status = response.status;
         let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
         if (status === 200) {
             return response.text().then((_responseText) => {
-            let result200: any = null;
-            result200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver) as ConnectionResponse;
-            return result200;
+            return;
             });
         } else if (status !== 200 && status !== 204) {
             return response.text().then((_responseText) => {
             return throwException("An unexpected server error occurred.", status, _responseText, _headers);
             });
         }
-        return Promise.resolve<ConnectionResponse>(null as any);
+        return Promise.resolve<void>(null as any);
     }
 
     joinGroup(request: JoinGroupRequest): Promise<JoinGroupResponse> {
@@ -128,10 +125,6 @@ export class ChatClient {
 /** Models used for server sent events to clients should preferably use this model. It automatically attaches "EventType" as a property with type name as value. */
 export interface BaseResponseDto {
     eventType?: string;
-}
-
-export interface ConnectionResponse extends BaseResponseDto {
-    connectionId?: string;
 }
 
 export interface JoinGroupResponse extends BaseResponseDto {

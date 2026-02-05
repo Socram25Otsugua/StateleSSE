@@ -1,11 +1,27 @@
+using System.Text;
 using System.Text.Json;
+using api.Etc;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.IdentityModel.Tokens;
+using NSwag;
+using NSwag.Generation.Processors.Security;
 using server;
 using StackExchange.Redis;
 using StateleSSE.AspNetCore;
 using StateleSSE.AspNetCore.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+var secret = builder.Configuration.GetSection("Secret").Value;
 builder.Services.Configure<HostOptions>(opts => opts.ShutdownTimeout = TimeSpan.FromSeconds(0));
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o => o.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuer = false,
+        ValidateAudience = false,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret))
+    });
+builder.Services.AddAuthorization();
 builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
     {
         var config = ConfigurationOptions.Parse(
@@ -15,11 +31,24 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
         return ConnectionMultiplexer.Connect(config);
     });
 
-builder.Services.AddRedisSseBackplane();
+builder.Services.AddRedisSseBackplane(configure: conf =>
+{
+    conf.RedisConnectionString = "localhost:6379";
+});
 builder.Services.AddOpenApiDocument(config =>
 {
+    config.AddSecurity("Bearer", new OpenApiSecurityScheme
+    {
+        Type = OpenApiSecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        Description = "Enter your JWT token"
+    });
+    config.OperationProcessors.Add(new AspNetCoreOperationSecurityScopeProcessor("Bearer"));
     config.AddStringConstants<MyConstants>();
 });
+
+builder.Services.AddSingleton<JwtService>();
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
     {
@@ -27,6 +56,8 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
     });
 builder.Services.AddCors();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, AuthorizationExceptionHandler>();
 
 var app = builder.Build();
 
@@ -51,5 +82,3 @@ backplane.OnClientDisconnected += async (_, e) =>
 };    
 
 app.Run();
-
-public record UserLeftResponseDto(string ConnectionId) : BaseResponseDto;
